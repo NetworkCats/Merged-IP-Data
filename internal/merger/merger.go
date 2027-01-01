@@ -200,6 +200,12 @@ func New() (*Merger, error) {
 				IsHosting: true,
 			},
 		},
+		reader.ASNOverlaySource{
+			Path: config.BGPToolsVPSHFile,
+			Record: reader.OpenproxyDBRecord{
+				IsHosting: true,
+			},
+		},
 	)
 	if err != nil {
 		cleanup()

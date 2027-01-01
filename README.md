@@ -19,6 +19,7 @@ A Go program that merges multiple IP geolocation databases into a single, compre
 | [X4B VPN lists](https://github.com/X4BNet/lists_vpn) | VPN ASN, hosting ASN, and VPN/hosting CIDR overlays for provider and datacenter ranges | IPv4 |
 | [NordVPN server IP list](https://gist.github.com/JamoCA/eedaf4f7cce1cb0aeb5c1039af35f0b7) | VPN overlay for NordVPN server IPs | IPv4 |
 | [bgp.tools Anycast](https://github.com/bgptools/anycast-prefixes) | CDN overlay for anycast prefixes (OR'd into `is_cdn`) | IPv4 + IPv6 |
+| [bgp.tools VPS Hosting](https://bgp.tools/tags/vpsh.csv) | Sets `is_hosting` for IPs whose ASN has the `vpsh` tag | IPv4 + IPv6 |
 
 ## Output Format
 
