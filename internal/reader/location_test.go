@@ -11,8 +11,8 @@ func TestGeoLiteCoordinatesDistinguishMissingFromZero(t *testing.T) {
 	if !record.HasGeoData() {
 		t.Fatal("timezone-only GeoLite record should count as geo data")
 	}
-	if record.HasPrimaryGeoData() {
-		t.Fatal("timezone-only GeoLite record should not count as primary geo data")
+	if record.HasCity() {
+		t.Fatal("timezone-only GeoLite record should not count as a city")
 	}
 	if record.HasCoordinates() {
 		t.Fatal("missing coordinates should not be reported as present")
@@ -46,5 +46,22 @@ func TestDBIPCoordinatesDistinguishMissingFromZero(t *testing.T) {
 	lat, lon, ok := record.Coordinates()
 	if !ok || lat != 0 || lon != 0 {
 		t.Fatalf("Coordinates() = %v, %v, %v; want 0, 0, true", lat, lon, ok)
+	}
+}
+
+func TestGeoLiteCityCoverage(t *testing.T) {
+	var r GeoLite2CityRecord
+	r.Country.ISOCode = "US"
+	if r.HasCity() {
+		t.Fatal("country alone should not prevent a city fallback")
+	}
+	r.City.GeonameID = 1
+	if !r.HasCity() {
+		t.Fatal("a city ID alone should protect the existing city")
+	}
+	r.City.GeonameID = 0
+	r.City.Names = map[string]string{"zh-CN": "南京"}
+	if !r.HasCity() {
+		t.Fatal("non-English city names should protect the existing city")
 	}
 }

@@ -35,7 +35,7 @@ func OpenASNOverlayLists(sources ...ASNOverlaySource) (*ASNOverlayReader, error)
 	return r, nil
 }
 
-// Load reads plain-text ASN lists with '#' comments or bgp.tools ASN,name rows.
+// Load reads a plain-text ASN list. Lines may contain inline '#' comments.
 func (r *ASNOverlayReader) Load(path string, record OpenproxyDBRecord) (int, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -53,7 +53,7 @@ func (r *ASNOverlayReader) Load(path string, record OpenproxyDBRecord) (int, err
 
 	count := 0
 	for scanner.Scan() {
-		asn, ok := parseASNOverlayLine(scanner.Text())
+		asn, ok := parsePlainASNLine(scanner.Text())
 		if !ok {
 			continue
 		}
@@ -72,17 +72,16 @@ func (r *ASNOverlayReader) Load(path string, record OpenproxyDBRecord) (int, err
 	return count, nil
 }
 
-func parseASNOverlayLine(line string) (uint32, bool) {
-	// Only the first field matters, even when the provider name contains commas.
-	if end := strings.IndexAny(line, "#,"); end >= 0 {
-		line = line[:end]
+func parsePlainASNLine(line string) (uint32, bool) {
+	if comment := strings.Index(line, "#"); comment >= 0 {
+		line = line[:comment]
 	}
 	fields := strings.Fields(line)
 	if len(fields) == 0 {
 		return 0, false
 	}
 
-	token := strings.Trim(fields[0], `";`)
+	token := strings.Trim(fields[0], ",;")
 	return parseASNField(token)
 }
 

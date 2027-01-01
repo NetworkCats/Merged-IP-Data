@@ -16,7 +16,6 @@ const (
 	ICloudPrivateRelayURL  = "https://mask-api.icloud.com/egress-ip-ranges.csv"
 	X4BVPNASNURL           = "https://github.com/X4BNet/lists_vpn/raw/refs/heads/main/input/vpn/ASN.txt"
 	X4BDatacenterASNURL    = "https://raw.githubusercontent.com/X4BNet/lists_vpn/refs/heads/main/input/datacenter/ASN.txt"
-	BGPToolsVPSHURL        = "https://bgp.tools/tags/vpsh.csv"
 	X4BMullvadVPNURL       = "https://raw.githubusercontent.com/X4BNet/lists_vpn/refs/heads/main/input/vpn/ips/mullvadvpn.txt"
 	X4BPIAVPNURL           = "https://raw.githubusercontent.com/X4BNet/lists_vpn/refs/heads/main/input/vpn/ips/pia.txt"
 	X4BProtonVPNURL        = "https://raw.githubusercontent.com/X4BNet/lists_vpn/refs/heads/main/input/vpn/ips/protonvpn.txt"
@@ -43,7 +42,6 @@ const (
 	ICloudPrivateRelayFile  = "download/icloud-private-relay.csv"
 	X4BVPNASNFile           = "download/x4b-vpn-asn.txt"
 	X4BDatacenterASNFile    = "download/x4b-datacenter-asn.txt"
-	BGPToolsVPSHFile        = "download/bgptools-vpsh.csv"
 	X4BMullvadVPNFile       = "download/x4b-mullvad-vpn.txt"
 	X4BPIAVPNFile           = "download/x4b-pia-vpn.txt"
 	X4BProtonVPNFile        = "download/x4b-proton-vpn.txt"
@@ -109,7 +107,6 @@ func GetAllSources() []DatabaseSource {
 		{Name: "iCloud-Private-Relay", URL: ICloudPrivateRelayURL, Path: ICloudPrivateRelayFile},
 		{Name: "X4B-VPN-ASN", URL: X4BVPNASNURL, Path: X4BVPNASNFile},
 		{Name: "X4B-Datacenter-ASN", URL: X4BDatacenterASNURL, Path: X4BDatacenterASNFile},
-		{Name: "bgp.tools-VPSH", URL: BGPToolsVPSHURL, Path: BGPToolsVPSHFile},
 		{Name: "X4B-Mullvad-VPN", URL: X4BMullvadVPNURL, Path: X4BMullvadVPNFile},
 		{Name: "X4B-PIA-VPN", URL: X4BPIAVPNURL, Path: X4BPIAVPNFile},
 		{Name: "X4B-Proton-VPN", URL: X4BProtonVPNURL, Path: X4BProtonVPNFile},

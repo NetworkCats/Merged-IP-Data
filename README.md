@@ -9,7 +9,7 @@ A Go program that merges multiple IP geolocation databases into a single, compre
 | [GeoLite2-City](https://github.com/P3TERX/GeoLite.mmdb) | Country, city, coordinates, timezone, subdivisions, multi-language names | IPv4 + IPv6 |
 | [GeoLite2-ASN](https://github.com/P3TERX/GeoLite.mmdb) | ASN fallback (secondary) | IPv4 + IPv6 |
 | [IPinfo Lite](https://github.com/NetworkCats/IPinfoLite-Download) | ASN, AS organization, AS domain (primary) | IPv4 + IPv6 |
-| [DB-IP City](https://github.com/sapics/ip-location-db#city) | Supplementary geo data | IPv4 + IPv6 |
+| [DB-IP City](https://github.com/sapics/ip-location-db#city) | Missing cities, subdivisions and coordinates | IPv4 + IPv6 |
 | [Origin ASN](https://github.com/sapics/ip-location-db#asn) | ASN fallback (tertiary) | IPv4 + IPv6 |
 | [GeoLite2 Country](https://github.com/sapics/ip-location-db#country) | Country fallback | IPv4 + IPv6 |
 | [QQWry (Chunzhen)](https://github.com/nmgliangwei/qqwry.ipdb) | Province and city for every mainland China IP (overrides other sources), with English names from a built-in dictionary | IPv4 + IPv6 |
@@ -19,7 +19,6 @@ A Go program that merges multiple IP geolocation databases into a single, compre
 | [X4B VPN lists](https://github.com/X4BNet/lists_vpn) | VPN ASN, hosting ASN, and VPN/hosting CIDR overlays for provider and datacenter ranges | IPv4 |
 | [NordVPN server IP list](https://gist.github.com/JamoCA/eedaf4f7cce1cb0aeb5c1039af35f0b7) | VPN overlay for NordVPN server IPs | IPv4 |
 | [bgp.tools Anycast](https://github.com/bgptools/anycast-prefixes) | CDN overlay for anycast prefixes (OR'd into `is_cdn`) | IPv4 + IPv6 |
-| [bgp.tools VPS Hosting](https://bgp.tools/tags/vpsh.csv) | Sets `is_hosting` for IPs whose ASN has the `vpsh` tag | IPv4 + IPv6 |
 
 ## Output Format
 
@@ -79,6 +78,8 @@ The merged database contains the following fields:
   }
 }
 ```
+
+For access control, a website can treat a visitor's request from an IP flagged as `is_proxy` or `is_hosting` as proxied traffic even if that IP runs no public proxy service.
 
 ## Download
 

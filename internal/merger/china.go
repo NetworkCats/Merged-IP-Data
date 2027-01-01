@@ -170,6 +170,11 @@ func applyChinaLocation(existing mmdbtype.Map, loc *chinaLocation) (mmdbtype.Map
 	existingSubdivision := firstSubdivision(existing)
 	sameProvince := geonameID(existingSubdivision) == loc.provinceID ||
 		existingSubdivision[keyISOCode] == mmdbtype.String(loc.provinceISO)
+	// DB-IP identifies provinces by name alone. Preserve a city when QQWry
+	// confirms its province but supplies no more precise location.
+	if geonameID(existingSubdivision) == 0 && existingSubdivision[keyISOCode] == nil {
+		sameProvince = strings.EqualFold(placeName(existingSubdivision, "en"), placeName(loc.subdivision, "en"))
+	}
 	result[keySubdivisions] = mmdbtype.Slice{mergeChinaPlace(existingSubdivision, loc.subdivision, loc.provinceID)}
 
 	existingCity, _ := existing[keyCity].(mmdbtype.Map)

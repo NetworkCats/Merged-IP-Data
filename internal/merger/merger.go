@@ -79,9 +79,10 @@ type Merger struct {
 
 	stats Stats
 
-	// Effective GeoLite networks with primary city/country data, coalesced into
+	// Effective GeoLite networks with city data, coalesced into
 	// sorted ranges for efficient DB-IP gap processing.
-	geoPrimaryRanges []netipx.IPRange
+	geoCityRanges []netipx.IPRange
+	cityZones     map[cityKey]string
 
 	// Shared nested values of GeoLite2-City and DB-IP records, kept only
 	// while those sources are processed.
@@ -196,12 +197,6 @@ func New() (*Merger, error) {
 		},
 		reader.ASNOverlaySource{
 			Path: config.X4BDatacenterASNFile,
-			Record: reader.OpenproxyDBRecord{
-				IsHosting: true,
-			},
-		},
-		reader.ASNOverlaySource{
-			Path: config.BGPToolsVPSHFile,
 			Record: reader.OpenproxyDBRecord{
 				IsHosting: true,
 			},
@@ -395,7 +390,8 @@ func (m *Merger) Merge() error {
 	if err := m.processDBIPNetworks(); err != nil {
 		return fmt.Errorf("failed to process DB-IP: %w", err)
 	}
-	m.geoPrimaryRanges = nil
+	m.geoCityRanges = nil
+	m.cityZones = nil
 	m.shared = nil
 	logMemStats("After DB-IP")
 
@@ -461,7 +457,7 @@ func (m *Merger) Merge() error {
 	return nil
 }
 
-// processDBIPNetworks processes DB-IP networks for IPs not covered by GeoLite2
+// processDBIPNetworks fills gaps in GeoLite2 city coverage.
 func (m *Merger) processDBIPNetworks() error {
 	if err := m.processDBIPReader(m.dbipCity.IPv4Reader()); err != nil {
 		return err
@@ -470,47 +466,35 @@ func (m *Merger) processDBIPNetworks() error {
 }
 
 func (m *Merger) processDBIPReader(r *reader.Reader) error {
-	records := make(map[sourceRecordKey]sourceRecord)
+	// A country supplied later by GeoLite2 Country must not be mistaken for
+	// independent agreement from DB-IP. Cache only fields from DB-IP here.
+	records := make(map[uintptr]mmdbtype.Map)
 	var dbipRecord reader.DBIPCityRecord
 	var merged MergedRecord
-	record := func(key sourceRecordKey) (sourceRecord, error) {
-		if cached, ok := records[key]; ok {
-			return cached, nil
-		}
-		dbipRecord.Reset()
-		if err := r.Decode(key.offset, &dbipRecord); err != nil {
-			return sourceRecord{}, err
-		}
-		merged.Reset()
-		mergedRecordFromDBIP(&dbipRecord, &merged)
-		cached := sourceRecord{
-			hasGeo:     dbipRecord.HasGeoData(),
-			hasCountry: merged.Country.ISOCode != "",
-		}
-		if !cached.hasCountry {
-			merged.Country.ISOCode = key.country
-		}
-		if !merged.IsEmpty() {
-			cached.value = merged.ToMMDBType()
-			if err := m.shared.shareFields(cached.value); err != nil {
-				return sourceRecord{}, err
-			}
-		}
-		records[key] = cached
-		return cached, nil
-	}
-
 	for result := range r.Networks() {
 		prefix, _, err := sourceNetwork(result)
 		if err != nil {
 			return fmt.Errorf("failed to read DB-IP network: %w", err)
 		}
 		offset := result.Offset()
-		source, err := record(sourceRecordKey{offset: offset})
-		if err != nil {
-			return fmt.Errorf("failed to decode DB-IP network %s: %w", prefix, err)
+		value, ok := records[offset]
+		if !ok {
+			dbipRecord.Reset()
+			if err := r.Decode(offset, &dbipRecord); err != nil {
+				return fmt.Errorf("failed to decode DB-IP network %s: %w", prefix, err)
+			}
+			merged.Reset()
+			mergedRecordFromDBIP(&dbipRecord, &merged)
+			if merged.Location.TimeZone == "" {
+				merged.Location.TimeZone = m.cityZones[cityKey{dbipRecord.CountryCode, dbipRecord.State1, dbipRecord.City}]
+			}
+			value = merged.ToMMDBType()
+			if err := m.shared.shareFields(value); err != nil {
+				return err
+			}
+			records[offset] = value
 		}
-		if !source.hasGeo {
+		if value == nil {
 			continue
 		}
 
@@ -520,25 +504,15 @@ func (m *Merger) processDBIPReader(r *reader.Reader) error {
 				continue
 			}
 			m.stats.TotalNetworks++
-			value := source.value
-			if !source.hasCountry {
-				if country := m.fallbackCountry(uncoveredPrefix.Addr()); country != "" {
-					withCountry, err := record(sourceRecordKey{offset: offset, country: country})
-					if err != nil {
-						return fmt.Errorf("failed to decode DB-IP network %s: %w", prefix, err)
-					}
-					value = withCountry.value
-				}
-			}
-			if value == nil {
-				m.stats.EmptyRecords++
-				continue
-			}
-			if err := m.insertMMDBMapWithMerge(uncovered, value); err != nil {
+			changed, err := m.insertMMDBMapWithMergeTracked(uncovered, value, mergeDBIP)
+			if err != nil {
 				if isSkippableInsertError(err) {
 					continue
 				}
 				return fmt.Errorf("failed to insert DB-IP network %s: %w", uncovered, err)
+			}
+			if !changed {
+				continue
 			}
 			m.stats.DBIPHits++
 			m.stats.ProcessedNetworks++
@@ -569,13 +543,13 @@ func appendCoalescedIPRange(ranges []netipx.IPRange, next netipx.IPRange) []neti
 func (m *Merger) geoUncoveredPrefixes(prefix netip.Prefix) []netip.Prefix {
 	target := netipx.RangeOfPrefix(prefix)
 	start, end := target.From(), target.To()
-	i := sort.Search(len(m.geoPrimaryRanges), func(i int) bool {
-		return m.geoPrimaryRanges[i].To().Compare(start) >= 0
+	i := sort.Search(len(m.geoCityRanges), func(i int) bool {
+		return m.geoCityRanges[i].To().Compare(start) >= 0
 	})
 	var result []netip.Prefix
 	cursor := start
-	for ; i < len(m.geoPrimaryRanges); i++ {
-		covered := m.geoPrimaryRanges[i]
+	for ; i < len(m.geoCityRanges); i++ {
+		covered := m.geoCityRanges[i]
 		if covered.From().Compare(end) > 0 {
 			break
 		}
@@ -688,7 +662,7 @@ func (m *Merger) processCountryFallbackNetworks() error {
 		if fallback == nil {
 			continue
 		}
-		didChange, err := m.insertMMDBMapWithMergeTracked(network, fallback)
+		didChange, err := m.insertMMDBMapWithMergeTracked(network, fallback, mergeMMDBMapsChanged)
 		if err != nil {
 			if isSkippableInsertError(err) {
 				skipped++
@@ -1222,11 +1196,14 @@ func isSkippableInsertError(err error) bool {
 }
 
 func (m *Merger) insertMMDBMapWithMerge(network *net.IPNet, newMap mmdbtype.Map) error {
-	_, err := m.insertMMDBMapWithMergeTracked(network, newMap)
+	_, err := m.insertMMDBMapWithMergeTracked(network, newMap, mergeMMDBMapsChanged)
 	return err
 }
 
-func (m *Merger) insertMMDBMapWithMergeTracked(network *net.IPNet, newMap mmdbtype.Map) (bool, error) {
+func (m *Merger) insertMMDBMapWithMergeTracked(
+	network *net.IPNet, newMap mmdbtype.Map,
+	merge func(mmdbtype.Map, mmdbtype.Map) (mmdbtype.Map, bool),
+) (bool, error) {
 	changed := false
 	err := m.tree.InsertFunc(network, func(existing mmdbtype.DataType) (mmdbtype.DataType, error) {
 		if existing == nil {
@@ -1240,7 +1217,7 @@ func (m *Merger) insertMMDBMapWithMergeTracked(network *net.IPNet, newMap mmdbty
 			return newMap, nil
 		}
 
-		merged, didChange := mergeMMDBMapsChanged(existingMap, newMap)
+		merged, didChange := merge(existingMap, newMap)
 		changed = changed || didChange
 		return merged, nil
 	})

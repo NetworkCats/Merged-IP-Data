@@ -179,9 +179,3 @@ func testChinaRecord(provinceISO string, provinceID uint32, provinceEn string, c
 		},
 	}
 }
-
-func placeName(place mmdbtype.Map, lang string) string {
-	names, _ := place[keyNames].(mmdbtype.Map)
-	name, _ := names[mmdbtype.String(lang)].(mmdbtype.String)
-	return string(name)
-}

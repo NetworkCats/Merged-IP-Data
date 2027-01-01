@@ -25,7 +25,7 @@ type sourceRecordKey struct {
 type sourceRecord struct {
 	value      mmdbtype.Map // nil when the record is empty
 	hasGeo     bool
-	hasPrimary bool
+	hasCity    bool
 	hasCountry bool
 }
 
@@ -40,8 +40,9 @@ func (m *Merger) fallbackCountry(ip netip.Addr) string {
 }
 
 // processGeoLiteCityNetworks inserts every GeoLite2-City network and collects
-// the ranges with primary geo data for the DB-IP gap phase.
+// the ranges with cities for the DB-IP gap phase.
 func (m *Merger) processGeoLiteCityNetworks() error {
+	m.cityZones = make(map[cityKey]string)
 	records := make(map[sourceRecordKey]sourceRecord)
 	var geoRecord reader.GeoLite2CityRecord
 	var merged MergedRecord
@@ -55,9 +56,10 @@ func (m *Merger) processGeoLiteCityNetworks() error {
 		}
 		merged.Reset()
 		mergedRecordFromGeoLiteCity(&geoRecord, &merged)
+		m.indexCityZone(&merged)
 		cached := sourceRecord{
 			hasGeo:     geoRecord.HasGeoData(),
-			hasPrimary: geoRecord.HasPrimaryGeoData(),
+			hasCity:    geoRecord.HasCity(),
 			hasCountry: merged.Country.ISOCode != "",
 		}
 		if !cached.hasCountry {
@@ -73,7 +75,7 @@ func (m *Merger) processGeoLiteCityNetworks() error {
 		return cached, nil
 	}
 
-	primaryRanges := make([]netipx.IPRange, 0, 4096)
+	cityRanges := make([]netipx.IPRange, 0, 4096)
 	var inserted int64
 	for result := range m.geoLiteCity.Networks() {
 		prefix, network, err := sourceNetwork(result)
@@ -85,8 +87,8 @@ func (m *Merger) processGeoLiteCityNetworks() error {
 		if err != nil {
 			return fmt.Errorf("failed to decode GeoLite2-City network %s: %w", prefix, err)
 		}
-		if source.hasPrimary {
-			primaryRanges = appendCoalescedIPRange(primaryRanges, netipx.RangeOfPrefix(prefix))
+		if source.hasCity {
+			cityRanges = appendCoalescedIPRange(cityRanges, netipx.RangeOfPrefix(prefix))
 		}
 		if !source.hasCountry {
 			if country := m.fallbackCountry(prefix.Addr()); country != "" {
@@ -116,7 +118,7 @@ func (m *Merger) processGeoLiteCityNetworks() error {
 		}
 	}
 
-	m.geoPrimaryRanges = primaryRanges
+	m.geoCityRanges = cityRanges
 	m.stats.ProcessedNetworks = inserted
 	fmt.Printf("  GeoLite2-City: %d networks, %d distinct records\n", m.stats.TotalNetworks, len(records))
 	return nil

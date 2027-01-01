@@ -48,27 +48,3 @@ func TestOpenASNOverlayListsParsesASNsAndInlineComments(t *testing.T) {
 		t.Fatalf("Lookup(45090) = %+v, want hosting only", record)
 	}
 }
-
-func TestASNOverlayBGPToolsVPSHosting(t *testing.T) {
-	hostingPath := writeTempFile(t, "vpsh-*.csv", `AS44684,Mythic Beasts Ltd
-AS20473,"The Constant Company, LLC"
-invalid,AS12345
-`)
-	vpnPath := writeTempFile(t, "vpn-*.txt", "AS20473 # also a VPN\n")
-	r, err := OpenASNOverlayLists(
-		ASNOverlaySource{Path: vpnPath, Record: OpenproxyDBRecord{IsVPN: true}},
-		ASNOverlaySource{Path: hostingPath, Record: OpenproxyDBRecord{IsHosting: true}},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := r.Count(); got != 2 {
-		t.Fatalf("Count() = %d, want 2 unique ASNs", got)
-	}
-	if got, ok := r.Lookup(44684); !ok || got != (OpenproxyDBRecord{IsHosting: true}) {
-		t.Fatalf("Lookup(44684) = %+v, want hosting only", got)
-	}
-	if got, ok := r.Lookup(20473); !ok || got != (OpenproxyDBRecord{IsHosting: true, IsVPN: true, IsAnonymous: true}) {
-		t.Fatalf("Lookup(20473) = %+v, want hosting, VPN and anonymous", got)
-	}
-}

@@ -114,14 +114,10 @@ func (r *GeoLite2CityRecord) HasGeoData() bool {
 		hasSubdivisionData(r.Subdivisions)
 }
 
-// HasPrimaryGeoData checks if the record has the primary city/country fields
-// used to decide whether a lower-priority geo source should be skipped.
-func (r *GeoLite2CityRecord) HasPrimaryGeoData() bool {
-	return r.City.GeonameID != 0 ||
-		hasStringMapData(r.City.Names) ||
-		r.Country.GeonameID != 0 ||
-		r.Country.ISOCode != "" ||
-		hasStringMapData(r.Country.Names)
+// HasCity protects both named cities and cities known only by GeoNames ID.
+// Country-only records are still eligible for a DB-IP city.
+func (r *GeoLite2CityRecord) HasCity() bool {
+	return r.City.GeonameID != 0 || hasStringMapData(r.City.Names)
 }
 
 // HasLocationData checks if the record has any location data.

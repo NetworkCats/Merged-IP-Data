@@ -232,7 +232,7 @@ func TestNetipPrefixToIPNetHandlesIPv4AndIPv6(t *testing.T) {
 }
 
 func TestGeoUncoveredPrefixesReturnsOnlyCoverageGaps(t *testing.T) {
-	m := Merger{geoPrimaryRanges: []netipx.IPRange{
+	m := Merger{geoCityRanges: []netipx.IPRange{
 		netipx.RangeOfPrefix(netip.MustParsePrefix("10.0.0.0/25")),
 		netipx.RangeOfPrefix(netip.MustParsePrefix("10.0.0.192/26")),
 	}}
